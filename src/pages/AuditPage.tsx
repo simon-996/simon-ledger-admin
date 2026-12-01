@@ -6,9 +6,8 @@ import { AuditTarget } from '../components/AuditTarget';
 import { EmptyState, ErrorState, LoadingState } from '../components/AsyncState';
 import { DataPanel } from '../components/DataPanel';
 import { PageHeader } from '../components/PageHeader';
-import { StatusPill } from '../components/StatusPill';
 import { adminGet } from '../lib/api';
-import { formatDateTime } from '../lib/format';
+import { adminActionLabel, formatDateTime } from '../lib/format';
 import type { AdminAuditLogResp, PageResponse } from '../lib/types';
 
 export function AuditPage() {
@@ -45,7 +44,7 @@ export function AuditPage() {
             >
               <div>
                 <p className="text-sm font-medium text-ink-950">
-                  {log.action}
+                  {adminActionLabel(log.action)}
                 </p>
                 <AuditTarget log={log} />
               </div>
@@ -56,8 +55,10 @@ export function AuditPage() {
                 </p>
               </div>
               <div className="flex items-center justify-between gap-4 md:block md:text-right">
-                <StatusPill tone="neutral">记录</StatusPill>
-                <p className="mt-0 font-mono text-xs text-slate-400 md:mt-2">
+                <p className="mt-1 break-all font-mono text-xs text-slate-500">
+                  IP：{log.ipAddress ?? '未记录'}
+                </p>
+                <p className="mt-1 font-mono text-xs text-slate-500">
                   {formatDateTime(log.createdAt)}
                 </p>
               </div>

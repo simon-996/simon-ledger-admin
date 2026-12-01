@@ -77,26 +77,28 @@ export function UsersPage() {
                   拥有 {user.ledgerCount} · 加入 {user.joinedCount}
                 </p>
               </div>
-              <div className="flex items-center justify-between gap-4 lg:block lg:text-right">
-                <div>
-                  <StatusPill tone={user.status === 1 ? 'success' : 'danger'}>
-                    {user.status === 1 ? '正常' : '已禁用'}
-                  </StatusPill>
-                  <p className="mt-2 text-xs text-slate-500">
-                    AI 记账：{user.aiBookkeepingEnabled ? '已授权' : '未授权'}
-                  </p>
-                  <p className="mt-0 font-mono text-xs text-slate-400 lg:mt-2">
-                    {formatDateTime(user.updatedAt)}
-                  </p>
+              <div className="space-y-3 lg:text-right">
+                <div className="flex flex-wrap items-center justify-between gap-3 lg:justify-end">
+                  <div>
+                    <StatusPill tone={user.status === 1 ? 'success' : 'danger'}>
+                      {user.status === 1 ? '正常' : '已禁用'}
+                    </StatusPill>
+                    <StatusPill tone={user.aiBookkeepingEnabled ? 'success' : 'neutral'}>
+                      {user.aiBookkeepingEnabled ? '已授权 AI' : '未授权 AI'}
+                    </StatusPill>
+                    <p className="mt-2 font-mono text-xs text-slate-500 lg:mt-2">
+                      {formatDateTime(user.updatedAt)}
+                    </p>
+                  </div>
+                  <GrantControl user={user} />
+                  <Link
+                    to={`/users/${encodeURIComponent(user.uuid)}/delete`}
+                    aria-label={`删除${user.nickname}的云端账号`}
+                    className="inline-flex min-h-11 items-center text-sm font-medium text-rose-700 underline-offset-4 hover:underline"
+                  >
+                    删除账号
+                  </Link>
                 </div>
-                <GrantControl user={user} />
-                <Link
-                  to={`/users/${encodeURIComponent(user.uuid)}/delete`}
-                  aria-label={`删除${user.nickname}的云端账号`}
-                  className="inline-flex min-h-11 items-center text-sm font-medium text-rose-700 underline-offset-4 hover:underline lg:mt-2"
-                >
-                  删除账号
-                </Link>
               </div>
             </article>
           ))}
@@ -109,23 +111,60 @@ export function UsersPage() {
 
 function GrantControl({ user }: { user: AdminUserRecordResp }) {
   const queryClient = useQueryClient();
+  const [confirming, setConfirming] = useState(false);
+  const [successMessage, setSuccessMessage] = useState('');
+  const nextEnabled = !user.aiBookkeepingEnabled;
   const grant = useMutation({
     mutationFn: ({ uuid, enabled }: { uuid: string; enabled: boolean }) =>
       adminRequest<void>(`/api/admin/users/${encodeURIComponent(uuid)}/ai-bookkeeping-access`, {
         method: 'PUT',
         body: JSON.stringify({ enabled }),
       }),
-    onSuccess: () => Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['admin-users'] }),
-      queryClient.invalidateQueries({ queryKey: ['admin-audit-logs'] }),
-    ]),
+    onSuccess: async (_data, variables) => {
+      setConfirming(false);
+      setSuccessMessage(variables.enabled
+        ? 'AI 记账授权已开启，当日额度立即生效。'
+        : 'AI 记账授权已撤销，该用户将无法继续调用。');
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['admin-users'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-audit-logs'] }),
+      ]);
+    },
   });
-  return <>
+
+  return <div className="min-w-0 lg:text-right">
     <button type="button" disabled={grant.isPending} aria-busy={grant.isPending}
-      onClick={() => grant.mutate({ uuid: user.uuid, enabled: !user.aiBookkeepingEnabled })}
-      className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-ink-800 transition hover:border-ledger-500 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 lg:mt-2">
-      {user.aiBookkeepingEnabled ? '撤销 AI 记账授权' : '授权 AI 记账'}
+      onClick={() => { setSuccessMessage(''); setConfirming(true); }}
+      className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-ink-800 transition hover:border-ledger-500 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50">
+      {grant.isPending ? '处理中…' : user.aiBookkeepingEnabled ? '撤销 AI 记账授权' : '授权 AI 记账'}
     </button>
-    {grant.isError && <p role="alert" className="mt-1 text-xs text-rose-700">授权更新失败：{grant.error.message}</p>}
-  </>;
+    {successMessage && <p role="status" className="mt-1 max-w-64 text-xs font-medium text-emerald-700">{successMessage}</p>}
+    {grant.isError && <p role="alert" className="mt-1 max-w-64 text-xs text-rose-700">授权更新失败：{grant.error.message}</p>}
+    {confirming && (
+      <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4" role="dialog" aria-modal="true" aria-labelledby="ai-grant-confirm-title">
+        <div className="w-full max-w-md rounded-2xl bg-white p-5 text-left shadow-xl">
+          <h2 id="ai-grant-confirm-title" className="text-base font-semibold text-ink-950">
+            {nextEnabled ? '确认授权 AI 记账？' : '确认撤销 AI 记账授权？'}
+          </h2>
+          <p className="mt-2 text-sm leading-6 text-slate-600">
+            {nextEnabled
+              ? '授权后该用户可调用文字与语音 AI 记账，消耗每日个人额度；仅对当前云端账号生效。'
+              : '撤销后该用户将立即无法调用 AI 记账，已保存的流水不受影响。'}
+          </p>
+          <p className="mt-2 text-xs text-slate-500">目标：{user.nickname} · {user.account}</p>
+          <div className="mt-5 flex flex-wrap justify-end gap-3">
+            <button type="button" disabled={grant.isPending} onClick={() => setConfirming(false)}
+              className="min-h-11 rounded-xl border border-slate-200 px-4 text-sm text-slate-600">
+              取消
+            </button>
+            <button type="button" disabled={grant.isPending}
+              onClick={() => { setConfirming(false); grant.mutate({ uuid: user.uuid, enabled: nextEnabled }); }}
+              className="min-h-11 rounded-xl bg-ledger-600 px-4 text-sm font-semibold text-white disabled:opacity-50">
+              {grant.isPending ? '处理中…' : nextEnabled ? '确认授权' : '确认撤销'}
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+  </div>;
 }

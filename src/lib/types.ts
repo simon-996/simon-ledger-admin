@@ -67,6 +67,7 @@ export type AdminAuditLogResp = {
   previousValue?: boolean | null;
   newValue?: boolean | null;
   level: string;
+  ipAddress?: string | null;
   createdAt: string;
 };
 

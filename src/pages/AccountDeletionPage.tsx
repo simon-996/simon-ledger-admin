@@ -27,6 +27,7 @@ export function AccountDeletionPage() {
   const queryClient = useQueryClient();
   const [selectedSuccessors, setSelectedSuccessors] = useState<Record<string, string>>({});
   const [confirmation, setConfirmation] = useState({ value: '', fingerprint: '', updatedAt: 0 });
+  const [copied, setCopied] = useState(false);
   const previewQuery = useQuery({
     queryKey: ['admin-account-deletion-preview', userUuid],
     queryFn: () => adminGet<AccountDeletionPreview>(
@@ -71,12 +72,28 @@ export function AccountDeletionPage() {
   const allSuccessorsValid = transferable.every((ledger) =>
     ledger.successors.some((candidate) => candidate.userUuid === selectedSuccessors[ledger.uuid]),
   );
+  const missingSuccessorCount = transferable.filter((ledger) =>
+    !ledger.successors.some((candidate) => candidate.userUuid === selectedSuccessors[ledger.uuid]),
+  ).length;
   const needsRefresh = deletion.isError && deletion.error instanceof ApiError && deletion.error.status === 409;
   const confirmedSnapshot = confirmation.fingerprint === preview.fingerprint
     && confirmation.updatedAt === previewQuery.dataUpdatedAt;
   const canDelete = confirmedSnapshot && confirmation.value === preview.userUuid && allSuccessorsValid
     && !previewQuery.isFetching
     && !deletion.isPending && !needsRefresh;
+  const disabledReason = previewQuery.isFetching
+    ? '正在刷新影响范围，暂不可删除。'
+    : needsRefresh
+      ? '预览已变化，请重新获取预览后再确认。'
+      : missingSuccessorCount > 0
+        ? `还有 ${missingSuccessorCount} 本共享账本未选择接手人`
+        : confirmation.value.length === 0
+          ? '请输入完整目标 UUID'
+          : confirmation.value !== preview.userUuid
+            ? '目标 UUID 与当前账号不一致'
+            : !confirmedSnapshot
+              ? '请重新输入 UUID 确认最新预览'
+              : '';
 
   async function refreshPreview() {
     const result = await previewQuery.refetch();
@@ -128,7 +145,20 @@ export function AccountDeletionPage() {
             <div className="px-5 py-4">
               <p className="text-base font-semibold text-ink-950">{preview.nickname}</p>
               <p className="mt-1 text-sm text-slate-600">{preview.account}</p>
-              <p className="mt-2 break-all font-mono text-xs text-slate-500">{preview.userUuid}</p>
+              <p className="mt-2 inline-flex flex-wrap items-center gap-3 break-all font-mono text-xs text-slate-500">
+                {preview.userUuid}
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(preview.userUuid);
+                    setCopied(true);
+                  }}
+                  className="min-h-9 rounded-lg border border-slate-200 px-2.5 py-1 font-sans text-xs text-slate-600"
+                >
+                  复制 UUID
+                </button>
+              </p>
+              {copied && <p role="status" className="mt-1 text-xs text-emerald-700">UUID 已复制</p>}
             </div>
           </DataPanel>
 
@@ -222,6 +252,11 @@ export function AccountDeletionPage() {
             >
               {deletion.isPending ? '正在删除' : '永久删除云端账号'}
             </button>
+            {!canDelete && disabledReason && (
+              <p className="mt-2 text-center text-xs leading-5 text-slate-600">
+                {disabledReason}
+              </p>
+            )}
             <button
               type="button"
               onClick={() => void refreshPreview()}

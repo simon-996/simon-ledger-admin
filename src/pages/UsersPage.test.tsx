@@ -36,10 +36,14 @@ test('grants AI bookkeeping access only after a successful server update', async
   </QueryClientProvider>);
 
   fireEvent.click(await screen.findByRole('button', { name: '授权 AI 记账' }));
+  expect(await screen.findByRole('dialog')).toBeTruthy();
+  expect(requests.some((request) => request.method === 'PUT')).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: '确认授权' }));
   await waitFor(() => expect(screen.getByRole('button', { name: '撤销 AI 记账授权' })).toBeTruthy());
   expect(requests.some((request) => request.method === 'PUT'
     && request.url.endsWith('/api/admin/users/user-1/ai-bookkeeping-access')
     && request.body === '{"enabled":true}')).toBe(true);
+  expect(screen.getByRole('status').textContent).toContain('授权已开启');
 });
 
 test('keeps the previous grant state visible when revocation fails', async () => {
@@ -60,9 +64,10 @@ test('keeps the previous grant state visible when revocation fails', async () =>
     <MemoryRouter><UsersPage /></MemoryRouter>
   </QueryClientProvider>);
   fireEvent.click(await screen.findByRole('button', { name: '撤销 AI 记账授权' }));
+  fireEvent.click(await screen.findByRole('button', { name: '确认撤销' }));
   await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('暂时无法修改'));
   expect(screen.getByRole('button', { name: '撤销 AI 记账授权' })).toBeTruthy();
-  expect(screen.getByText('AI 记账：已授权')).toBeTruthy();
+  expect(screen.getByText('已授权 AI')).toBeTruthy();
 });
 
 test('moves from the first server page to the next user page', async () => {

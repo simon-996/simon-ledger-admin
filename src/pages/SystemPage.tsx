@@ -5,6 +5,7 @@ import { DataPanel } from '../components/DataPanel';
 import { PageHeader } from '../components/PageHeader';
 import { StatusPill } from '../components/StatusPill';
 import { adminGet, apiBaseUrl } from '../lib/api';
+import { healthLabel, healthTone } from '../lib/format';
 import type { AdminSystemHealthResp } from '../lib/types';
 
 export function SystemPage() {
@@ -47,9 +48,9 @@ export function SystemPage() {
                 {item.latency}
               </p>
               <StatusPill
-                tone={item.status === 'healthy' ? 'success' : 'danger'}
+                tone={healthTone(item.status)}
               >
-                {item.status === 'healthy' ? '正常' : '异常'}
+                {healthLabel(item.status)}
               </StatusPill>
             </article>
           ))}

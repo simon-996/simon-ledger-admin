@@ -83,8 +83,10 @@ test('keeps each grant pending and its error when another row succeeds', async (
   render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter><UsersPage/></MemoryRouter></QueryClientProvider>);
   const buttons = await screen.findAllByRole('button',{name:'授权 AI 记账'});
   fireEvent.click(buttons[0]);
+  fireEvent.click(await screen.findByRole('button',{name:'确认授权'}));
   await waitFor(() => expect(buttons[0].hasAttribute('disabled')).toBe(true));
   fireEvent.click(buttons[1]);
+  fireEvent.click(await screen.findByRole('button',{name:'确认授权'}));
   await waitFor(() => expect(buttons[1].hasAttribute('disabled')).toBe(true));
   expect(buttons[0].hasAttribute('disabled')).toBe(true);
   await act(async () => { failA(new Response(JSON.stringify({code:500001,message:'A authorization failed'}),{status:500,headers:{'content-type':'application/json'}})); succeedB(response(null)); });

@@ -13,7 +13,7 @@ import { MetricCard } from '../components/MetricCard';
 import { PageHeader } from '../components/PageHeader';
 import { StatusPill } from '../components/StatusPill';
 import { adminGet } from '../lib/api';
-import { formatDateTime } from '../lib/format';
+import { adminActionLabel, formatDateTime, healthLabel, healthTone } from '../lib/format';
 import type {
   AdminAuditLogResp,
   AdminSystemHealthResp,
@@ -109,14 +109,19 @@ export function DashboardPage() {
             >
               <div>
                 <p className="text-sm font-medium text-ink-950">
-                  {log.action}
+                  {adminActionLabel(log.action)}
                 </p>
                 <p className="mt-1 text-sm text-slate-500">{log.actor}</p>
                 <AuditTarget log={log} />
               </div>
-              <p className="font-mono text-xs text-slate-400">
-                {formatDateTime(log.createdAt)}
-              </p>
+              <div className="text-right">
+                <p className="font-mono text-xs text-slate-500">
+                  {log.ipAddress ?? '未记录 IP'}
+                </p>
+                <p className="font-mono text-xs text-slate-500">
+                  {formatDateTime(log.createdAt)}
+                </p>
+              </div>
             </div>
           ))}
         </DataPanel>
@@ -135,11 +140,11 @@ export function DashboardPage() {
               </div>
               <div className="text-right">
                 <StatusPill
-                  tone={item.status === 'healthy' ? 'success' : 'danger'}
+                  tone={healthTone(item.status)}
                 >
-                  {item.status === 'healthy' ? '正常' : '异常'}
+                  {healthLabel(item.status)}
                 </StatusPill>
-                <p className="mt-2 font-mono text-xs text-slate-400">
+                <p className="mt-2 font-mono text-xs text-slate-500">
                   {item.latency}
                 </p>
               </div>

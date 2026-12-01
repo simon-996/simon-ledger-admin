@@ -103,7 +103,7 @@ export function LedgersPage() {
                 </div>
                 <div className="flex items-center justify-between gap-4 xl:block xl:text-right">
                   <StatusPill tone={status.tone}>{status.label}</StatusPill>
-                  <p className="mt-0 font-mono text-xs text-slate-400 xl:mt-2">
+                  <p className="mt-0 font-mono text-xs text-slate-500 xl:mt-2">
                     {formatDateTime(ledger.updatedAt)}
                   </p>
                 </div>
