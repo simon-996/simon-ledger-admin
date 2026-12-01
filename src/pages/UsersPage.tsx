@@ -13,15 +13,26 @@ import { formatDateTime } from '../lib/format';
 import { useDebouncedValue } from '../lib/useDebouncedValue';
 import type { AdminUserRecordResp, PageResponse } from '../lib/types';
 
+type AiFilter = 'all' | 'enabled' | 'disabled';
+
+const aiFilters: Array<{ value: AiFilter; label: string }> = [
+  { value: 'all', label: '全部用户' },
+  { value: 'enabled', label: '已授权 AI' },
+  { value: 'disabled', label: '未授权' },
+];
+
 export function UsersPage() {
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
+  const [aiFilter, setAiFilter] = useState<AiFilter>('all');
   const debouncedQuery = useDebouncedValue(query.trim(), 300);
   const users = useQuery({
-    queryKey: ['admin-users', debouncedQuery, page],
+    queryKey: ['admin-users', debouncedQuery, page, aiFilter],
     queryFn: () =>
       adminGet<PageResponse<AdminUserRecordResp>>('/api/admin/users', {
         keyword: debouncedQuery,
+        aiEnabled:
+          aiFilter === 'all' ? undefined : aiFilter === 'enabled',
         page,
         pageSize: 20,
       }),
@@ -46,6 +57,27 @@ export function UsersPage() {
           </div>
         }
       />
+
+      <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="AI 授权筛选">
+        {aiFilters.map((filter) => (
+          <button
+            key={filter.value}
+            type="button"
+            aria-pressed={aiFilter === filter.value}
+            onClick={() => {
+              setAiFilter(filter.value);
+              setPage(1);
+            }}
+            className={
+              aiFilter === filter.value
+                ? 'min-h-10 rounded-full bg-ledger-600 px-4 text-sm font-semibold text-white'
+                : 'min-h-10 rounded-full border border-slate-200 bg-white px-4 text-sm text-slate-600 transition hover:border-ledger-400'
+            }
+          >
+            {filter.label}
+          </button>
+        ))}
+      </div>
 
       {users.isLoading && <LoadingState title="正在加载用户列表" />}
       {users.isError && (

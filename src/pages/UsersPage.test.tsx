@@ -67,7 +67,28 @@ test('keeps the previous grant state visible when revocation fails', async () =>
   fireEvent.click(await screen.findByRole('button', { name: '确认撤销' }));
   await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('暂时无法修改'));
   expect(screen.getByRole('button', { name: '撤销 AI 记账授权' })).toBeTruthy();
-  expect(screen.getByText('已授权 AI')).toBeTruthy();
+  expect(screen.getAllByText('已授权 AI')).toHaveLength(2);
+});
+
+test('filters the server query by AI authorization state', async () => {
+  const requestedUrls: string[] = [];
+  vi.stubGlobal('fetch', vi.fn().mockImplementation((rawUrl: string) => {
+    requestedUrls.push(rawUrl);
+    return Promise.resolve(new Response(JSON.stringify({
+      code: 0, message: 'ok',
+      data: { page: 1, pageSize: 20, total: 0, records: [] },
+    }), { status: 200, headers: { 'content-type': 'application/json' } }));
+  }));
+
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <MemoryRouter><UsersPage /></MemoryRouter>
+  </QueryClientProvider>);
+
+  await screen.findByText('没有找到用户');
+  fireEvent.click(screen.getByRole('button', { name: '未授权' }));
+  await waitFor(() => expect(requestedUrls.some((url) => url.includes('aiEnabled=false'))).toBe(true));
+  fireEvent.click(screen.getByRole('button', { name: '已授权 AI' }));
+  await waitFor(() => expect(requestedUrls.some((url) => url.includes('aiEnabled=true'))).toBe(true));
 });
 
 test('moves from the first server page to the next user page', async () => {

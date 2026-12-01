@@ -75,6 +75,25 @@ export type AdminSystemHealthResp = {
   items: SystemHealthItem[];
 };
 
+export type AdminAiUsageResp = {
+  parseUsed: number;
+  parseLimit: number;
+  transcribeUsed: number;
+  transcribeLimit: number;
+  userDailyLimit: number;
+  aiEnabledUserCount: number;
+  killSwitchEnabled: boolean;
+  generatedAt: string;
+  topUsers: Array<{
+    userUuid?: string | null;
+    nickname: string;
+    account?: string | null;
+    parseCount: number;
+    transcribeCount: number;
+    totalCount: number;
+  }>;
+};
+
 export type PageResponse<T> = {
   page: number;
   pageSize: number;
